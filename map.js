@@ -95,6 +95,33 @@
     return points.get(pointKey(window.travelMapPlace(trip, event))) ?? null;
   }
 
+  function splitLegGeometry(trip, event, paths) {
+    const ids = [event.from, ...(event.via ?? []), event.to];
+    const geometry = event.geometry;
+    if (geometry.length < ids.length || ids.some(id => !californiaPlace(trip.places[id]))) return;
+
+    let start = 0;
+    for (let i = 1; i < ids.length; i++) {
+      const last = geometry.length - (ids.length - i);
+      let split = last;
+      if (i < ids.length - 1) {
+        const [lat, lng] = coordinates(trip.places[ids[i]]);
+        const longitudeScale = Math.cos(lat * Math.PI / 180);
+        let nearest = Infinity;
+        for (let j = start + 1; j <= last; j++) {
+          const point = geometry[j];
+          const distance = (point[0] - lat) ** 2 + ((point[1] - lng) * longitudeScale) ** 2;
+          if (distance < nearest) {
+            nearest = distance;
+            split = j;
+          }
+        }
+      }
+      paths.set(ids[i - 1] + ">" + ids[i], geometry.slice(start, split + 1));
+      start = split;
+    }
+  }
+
   window.travelStopNumbers = (trip, dayId) => {
     const day = trip.days.find(item => item.id === dayId);
     if (!day) return new Map();
@@ -115,6 +142,7 @@
     const events = new Map();
     const cities = new Map();
     const routes = [];
+    const exactLegPaths = new Map();
 
     for (const day of days) {
       for (const [key, point] of dayPoints(trip, day)) {
@@ -155,6 +183,7 @@
         if (geometry?.length >= 2 && start && end &&
             (!event.from || from) && (!event.to || to)) {
           routes.push({ positions: geometry, exact: true, local: !dayId && from?.city === to?.city });
+          if (dayId) splitLegGeometry(trip, event, exactLegPaths);
         } else if (GROUND_TRAVEL.has(event.type) && coordinates(from) && coordinates(to) && pointKey(from) !== pointKey(to)) {
           routes.push({ positions: [coordinates(from), coordinates(to)], exact: false, local: from.city === to.city });
         }
@@ -170,7 +199,7 @@
       cities.get(cityName).push(point);
     }
 
-    return { points, cities, routes, events };
+    return { points, cities, routes, events, exactLegPaths };
   }
 
   function pinIcon(L, label, className, size, attractionLabel) {
@@ -289,6 +318,8 @@
     const stateSpan = map.project(stateBounds.getSouthEast(), 0).subtract(map.project(stateBounds.getNorthWest(), 0));
     const routes = L.layerGroup().addTo(map);
     const markers = L.layerGroup().addTo(map);
+    map.createPane("trip-leg-labels");
+    const legLabels = L.layerGroup().addTo(map);
     let trip = null;
     let dayId = null;
     let eventId = null;
@@ -297,6 +328,11 @@
     let mapReady = false;
     let showingLocal = false;
     let shownMarkers = [];
+    let dayLegs = null;
+    let dayLegSignature = "";
+    let shownLegs = [];
+    let legPopup = null;
+    let legPopupTrigger = null;
     let needsFit = true;
     let overviewFit = null;
     let pendingFocus = null;
@@ -309,6 +345,7 @@
       baseStatus = status;
       element.classList.toggle("has-scoped-basemap", status === "ready" && Boolean(base?.getLayer(CALIFORNIA_MASK_LAYER)));
       onStatus?.(status);
+      arrangeLegLabels();
     }
 
     function visible() {
@@ -401,6 +438,7 @@
         setActiveMarker(item.marker, item.active);
       }
       updateAttractionLabels();
+      arrangeLegLabels();
     }
 
     function addPointMarker(point, group) {
@@ -468,24 +506,221 @@
       updateSelection();
     }
 
-    function drawRoutes() {
-      routes.clearLayers();
-      const showLocal = Boolean(dayId) || map.getZoom() >= REGIONAL_ZOOM;
+    function legLabelPositions(positions) {
+      const projected = positions.map(position => map.project(position, 0));
+      const lengths = projected.slice(1).map((end, i) => end.distanceTo(projected[i]));
+      const total = lengths.reduce((sum, length) => sum + length, 0);
+      if (!total) return [positions[0]];
 
-      for (const route of data.routes) {
-        if (!showLocal && route.local) continue;
+      return [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86].map(fraction => {
+        let remaining = total * fraction;
+        let segment = 0;
+        while (remaining > lengths[segment] && segment < lengths.length - 1) {
+          remaining -= lengths[segment++];
+        }
+        const start = projected[segment];
+        const offset = projected[segment + 1].subtract(start);
+        const factor = lengths[segment] ? remaining / lengths[segment] : 0;
+        return map.unproject(start.add(offset.multiplyBy(factor)), 0);
+      });
+    }
 
-        const weight = route.exact ? 3.5 : 2.5;
-        const path = { interactive: false, opacity: 0.8 };
-        L.polyline(route.positions, { ...path, color: "#fff", weight: weight + 3 }).addTo(routes);
-        L.polyline(route.positions, {
-          ...path,
-          color: route.exact ? "#155a91" : "#4b759a",
-          weight,
-          dashArray: route.exact ? null : "6 7"
-        }).addTo(routes);
+    function arrangeLegLabels() {
+      if (!shownLegs.length || !visible()) return;
+      const frame = element.getBoundingClientRect();
+      const occupied = shownMarkers.flatMap(item => {
+        const pin = item.marker.getElement();
+        return [pin, item.label].filter(node => node && !node.hidden).map(node => node.getBoundingClientRect());
+      });
+      for (const control of element.parentElement.querySelectorAll(".zoom-controls, .leaflet-control-attribution, .map-status")) {
+        if (!control.hidden) occupied.push(control.getBoundingClientRect());
       }
+      const offsets = [["center", 0]];
+      for (const gap of [10, 24, 38]) {
+        for (const side of ["left", "right", "above", "below"]) offsets.push([side, gap]);
+      }
+      for (const item of shownLegs) {
+        const icon = item.marker.getElement();
+        icon.hidden = false;
+        const { width, height } = item.label.getBoundingClientRect();
+        const candidates = item.positions.map(position => ({
+          position,
+          point: map.latLngToContainerPoint(position),
+        }));
+        let placement;
+        for (const [side, gap] of offsets) {
+          const horizontal = { left: -width - gap, right: gap };
+          const vertical = { above: -height - gap, below: gap };
+          for (const { position, point } of candidates) {
+            const left = frame.left + point.x + (horizontal[side] ?? -width / 2);
+            const top = frame.top + point.y + (vertical[side] ?? -height / 2);
+            const box = { left, top, right: left + width, bottom: top + height };
+            const inside = box.left >= frame.left + 6 && box.right <= frame.right - 6 &&
+              box.top >= frame.top + 6 && box.bottom <= frame.bottom - 6;
+            if (inside && !occupied.some(other => overlaps(box, other, 5))) {
+              occupied.push(box);
+              placement = { position, side, gap };
+              break;
+            }
+          }
+          if (placement) break;
+        }
+        if (placement) {
+          item.marker.setLatLng(placement.position);
+          icon.dataset.side = placement.side;
+          icon.style.setProperty("--leg-offset", placement.gap + "px");
+        }
+        icon.hidden = !placement;
+      }
+    }
 
+    function describeLeg(leg, grouped) {
+      const content = document.createElement("section");
+      content.className = "trip-leg-popup-entry";
+      content.dataset.legKey = leg.key;
+      const heading = document.createElement("strong");
+      heading.className = "trip-leg-popup-title";
+      heading.textContent = (grouped ? "第 " + leg.order + " 段 · " : "") + leg.fromName + " → " + leg.toName;
+      content.append(heading);
+
+      const details = document.createElement("dl");
+      for (const [label, value] of [["交通方式", leg.modeLabel], ["距离", leg.distance], ["预计用时", leg.duration]]) {
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+        term.textContent = label;
+        description.textContent = value;
+        details.append(term, description);
+      }
+      content.append(details);
+      if (leg.detail) {
+        const note = document.createElement("p");
+        note.textContent = leg.detail;
+        content.append(note);
+      }
+      if (leg.sourceUrl && /^https?:\/\//i.test(leg.sourceUrl)) {
+        const link = document.createElement("a");
+        link.href = leg.sourceUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "查看估算参考";
+        content.append(link);
+      }
+      return content;
+    }
+
+    function openLegDetails(legs, trigger) {
+      closeLegDetails();
+      legPopupTrigger = trigger ?? null;
+      const card = document.createElement("div");
+      card.className = "trip-leg-popup";
+      card.setAttribute("role", "dialog");
+      card.setAttribute("aria-label", "路段详情");
+      const close = document.createElement("button");
+      close.className = "trip-leg-popup-close";
+      close.type = "button";
+      close.setAttribute("aria-label", "关闭路段详情");
+      close.textContent = "×";
+      close.addEventListener("click", () => closeLegDetails(true));
+      card.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          closeLegDetails(true);
+        }
+      });
+      const content = document.createElement("div");
+      content.className = "trip-leg-popup-content";
+      for (const leg of legs) content.append(describeLeg(leg, legs.length > 1));
+      card.append(close, content);
+      L.DomEvent.disableClickPropagation(card);
+      L.DomEvent.disableScrollPropagation(card);
+      element.append(card);
+      legPopup = card;
+      close.focus({ preventScroll: true });
+    }
+
+    function closeLegDetails(restoreFocus = false) {
+      legPopup?.remove();
+      legPopup = null;
+      if (restoreFocus && legPopupTrigger?.isConnected) legPopupTrigger.focus({ preventScroll: true });
+      legPopupTrigger = null;
+    }
+
+    function drawLegLabel(legs, samples) {
+      const [leg] = legs;
+      const label = document.createElement("span");
+      label.className = "trip-leg-label";
+      const summary = leg.compactDistance + " · " + leg.compactDuration;
+      label.textContent = legs.length === 1 ? summary : summary + " +" + (legs.length - 1) + " 段";
+      const descriptions = [leg.fromName + " 到 " + leg.toName, leg.modeLabel, leg.distance, leg.duration];
+      if (legs.length > 1) descriptions.push("另有 " + (legs.length - 1) + " 段相同路线");
+      const marker = L.marker(samples[0], {
+        pane: "trip-leg-labels",
+        icon: L.divIcon({ className: "trip-leg-anchor", html: label, iconSize: [0, 0], iconAnchor: [0, 0] }),
+        keyboard: true,
+        autoPanOnFocus: false,
+      }).addTo(legLabels);
+      marker.on("click", () => openLegDetails(legs, marker.getElement()));
+      pinTitle(marker, descriptions.join("，"));
+      marker.getElement().dataset.legKey = leg.key;
+      marker.getElement().dataset.legKeys = legs.map(item => item.key).join(" ");
+      shownLegs.push({ marker, label, positions: samples });
+    }
+
+    function drawRouteStroke(positions, exact, legs = []) {
+      const weight = exact ? 3.5 : 2.5;
+      const path = { interactive: false, opacity: 0.8 };
+      L.polyline(positions, { ...path, color: "#fff", weight: weight + 3 }).addTo(routes);
+      L.polyline(positions, {
+        ...path,
+        color: exact ? "#155a91" : "#4b759a",
+        weight,
+        dashArray: exact ? null : "6 7",
+      }).addTo(routes);
+      if (!legs.length) return;
+
+      const hitArea = L.polyline(positions, {
+        className: "trip-leg-hit", opacity: 0, weight: 19, interactive: true, bubblingMouseEvents: false,
+      }).addTo(routes);
+      hitArea.getElement()?.setAttribute("data-leg-key", legs[0].key);
+      hitArea.getElement()?.setAttribute("data-leg-keys", legs.map(leg => leg.key).join(" "));
+      hitArea.on("click", () => openLegDetails(legs));
+      drawLegLabel(legs, legLabelPositions(positions));
+    }
+
+    function mappedLegGroups() {
+      const groups = new Map();
+      for (const leg of dayLegs) {
+        const from = californiaPlace(trip.places[leg.fromId]);
+        const to = californiaPlace(trip.places[leg.toId]);
+        if (!from || !to || pointKey(from) === pointKey(to)) continue;
+
+        const exact = data.exactLegPaths.get(leg.fromId + ">" + leg.toId);
+        const positions = exact ?? [coordinates(from), coordinates(to)];
+        const points = positions.map(point => point.map(value => value.toFixed(5)).join(","));
+        const forward = points.join(";");
+        const reverse = points.reverse().join(";");
+        const key = forward < reverse ? forward : reverse;
+        if (!groups.has(key)) groups.set(key, { positions, exact: Boolean(exact), legs: [] });
+        groups.get(key).legs.push(leg);
+      }
+      return groups.values();
+    }
+
+    function drawRoutes() {
+      if (!data || !mapReady) return;
+      closeLegDetails();
+      routes.clearLayers();
+      legLabels.clearLayers();
+      shownLegs = [];
+      if (dayId && dayLegs) {
+        for (const { positions, exact, legs } of mappedLegGroups()) drawRouteStroke(positions, exact, legs);
+      } else {
+        const showLocal = Boolean(dayId) || map.getZoom() >= REGIONAL_ZOOM;
+        for (const route of data.routes) {
+          if (showLocal || !route.local) drawRouteStroke(route.positions, route.exact);
+        }
+      }
+      arrangeLegLabels();
     }
 
     function fitPadding(size, overview) {
@@ -563,10 +798,14 @@
         pendingFocus = null;
         focus(id);
       }
+      arrangeLegLabels();
     }
 
-    function render(nextTrip, nextDayId, nextEventId, fit, nextPlaceId = null) {
+    function render(nextTrip, nextDayId, nextEventId, fit, nextPlaceId = null, legs = null) {
       const scopeChanged = trip !== nextTrip || dayId !== nextDayId;
+      if (eventId !== nextEventId || selectedPlaceId !== nextPlaceId) closeLegDetails();
+      const signature = legs ? JSON.stringify(legs) : "";
+      const legsChanged = dayLegSignature !== signature;
       const keepPinViewport = trip === nextTrip && nextPlaceId && shownMarkers.some(item =>
         item.marker.getElement()?.dataset.placeId === nextPlaceId);
       trip = nextTrip;
@@ -578,11 +817,16 @@
         data = buildMapData(trip, dayId);
         pendingFocus = null;
       }
+      if (scopeChanged || legsChanged) {
+        dayLegs = legs?.map((leg, index) => ({ ...leg, order: index + 1 })) ?? null;
+        dayLegSignature = signature;
+      }
       if ((scopeChanged || fit) && !keepPinViewport) reset();
       if (scopeChanged || fit) {
         drawRoutes();
         drawMarkers();
       } else {
+        if (legsChanged) drawRoutes();
         updateSelection();
       }
     }
@@ -597,7 +841,11 @@
       drawRoutes();
       drawMarkers();
     });
-    map.on("moveend", updateAttractionLabels);
+    map.on("click", () => closeLegDetails());
+    map.on("moveend", () => {
+      updateAttractionLabels();
+      arrangeLegLabels();
+    });
     if (window.ResizeObserver) new ResizeObserver(resize).observe(element);
 
     return {

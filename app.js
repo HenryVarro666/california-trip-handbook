@@ -390,6 +390,8 @@ function mapsRouteUrl(stops) {
   return mapsUrl("dir", parameters);
 }
 
+let mapRouteLegs = [];
+
 function renderDayRoute() {
   const target = byId("day-route");
   const day = getDay();
@@ -399,9 +401,16 @@ function renderDayRoute() {
 
   const groups = day ? dailyGroundStops(day, state.trip.places) : [];
   const checks = dayTiming(day, groups);
+  const estimates = day ? window.travelLegEstimates?.[state.trip.id]?.[day.id] ?? {} : {};
+  mapRouteLegs = groups.flatMap((stops, groupIndex) => stops.slice(1).map((to, index) => {
+    const from = stops[index];
+    const estimate = estimates[from.id + ">" + to.id] ?? {};
+    return describeRouteLeg(groupIndex + ":" + index, from, to, estimate);
+  }));
+  byId("map-route-hint").hidden = mapRouteLegs.length === 0;
   const simulationButton = simulator?.render(state.trip, day, groups) ? action("临时重算", "route-simulator") : "";
   renderTimingPanel(day, checks);
-  renderRouteTimes(day, groups, checks);
+  renderRouteTimes(day, mapRouteLegs, checks, estimates.planNote);
   const segments = [];
   for (const stops of groups) {
     // A mobile browser accepts up to three waypoints, plus the endpoints.
@@ -540,38 +549,51 @@ function renderTimingPanel(day, checks) {
     '</ol><p class="route-times-note">按交通估算上限与额外缓冲倒推，最晚出发时间向前取整到 5 分钟。按上限余量少于 15 分钟的时段标为偏紧。</p></div>';
 }
 
-function renderRouteLeg(from, to, estimate, risk) {
-  const mode = {
+function describeRouteLeg(key, from, to, estimate) {
+  const modeLabel = {
     drive: "开车", transit: "公交／轨道", walk: "步行", mixed: "混合交通",
   }[estimate.mode] ?? "交通待确认";
   const range = amountRange(estimate.minutes);
   const hasDistance = Number.isFinite(estimate.miles);
-  const miles = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: estimate.miles < 1 ? 2 : 1 });
-  const distance = hasDistance
-    ? (estimate.distanceKind === "straight" ? "直线约 " : "约 ") + miles.format(estimate.miles) + " 英里" +
-      (estimate.distanceKind === "approximate" ? "（粗估）" : "")
-    : "距离待估";
-  return '<li class="route-leg" data-from="' + escapeHtml(from.id) + '" data-to="' + escapeHtml(to.id) +
-    '" data-mode="' + escapeHtml(estimate.mode) + '"' + (risk ? ' data-risk="' + risk + '"' : '') +
-    (hasDistance ? ' data-miles="' + estimate.miles + '"' : '') +
-    (range ? ' data-min-minutes="' + range[0] + '" data-max-minutes="' + range[1] + '"' : '') +
-    '><div class="route-leg-top"><strong>' + escapeHtml(from.name + " → " + to.name) +
-    '</strong><span class="route-leg-mode">' + mode + '</span></div><p class="route-leg-values"><span>' +
-    distance + '</span><strong>' + (range ? "约 " + travelDurationRange(range) : "用时待估") + '</strong></p>' +
-    (risk ? '<p class="route-leg-flag">' + timingBadge(risk, risk === "late" ? "相关时段可能赶不上" : "相关时段偏紧") + '</p>' : '') +
-    (estimate.detail ? '<p class="route-leg-note">' + escapeHtml(estimate.detail) +
-    (estimate.sourceUrl ? ' · ' + externalLink("参考", estimate.sourceUrl) : '') + '</p>' : '') + '</li>';
+  const miles = hasDistance
+    ? new Intl.NumberFormat("zh-CN", { maximumFractionDigits: estimate.miles < 1 ? 2 : 1 }).format(estimate.miles)
+    : null;
+  const distancePrefix = estimate.distanceKind === "straight" ? "直线约 " : "约 ";
+  const approximate = estimate.distanceKind === "approximate" ? "（粗估）" : "";
+  const compactMinutes = range && (range[0] === range[1] ? range[0] : range.join("–"));
+  return {
+    key, fromId: from.id, toId: to.id, fromName: from.name, toName: to.name,
+    mode: estimate.mode, modeLabel, miles: hasDistance ? estimate.miles : null, range,
+    distance: miles === null ? "距离待估" : distancePrefix + miles + " 英里" + approximate,
+    duration: range ? "约 " + travelDurationRange(range) : "用时待估",
+    compactDistance: miles === null ? "距离待估" : distancePrefix + miles + " mi",
+    compactDuration: range ? compactMinutes + " 分" : "用时待估",
+    detail: estimate.detail, sourceUrl: estimate.sourceUrl,
+  };
 }
 
-function renderRouteTimes(day, groups, checks) {
+function renderRouteLeg(leg, risk) {
+  const { fromId, toId, fromName, toName, mode, modeLabel, miles, range, distance, duration, detail, sourceUrl } = leg;
+  return '<li class="route-leg" data-from="' + escapeHtml(fromId) + '" data-to="' + escapeHtml(toId) +
+    '" data-mode="' + escapeHtml(mode) + '"' + (risk ? ' data-risk="' + risk + '"' : '') +
+    (miles === null ? '' : ' data-miles="' + miles + '"') +
+    (range ? ' data-min-minutes="' + range[0] + '" data-max-minutes="' + range[1] + '"' : '') +
+    '><div class="route-leg-top"><strong>' + escapeHtml(fromName + " → " + toName) +
+    '</strong><span class="route-leg-mode">' + modeLabel + '</span></div><p class="route-leg-values"><span>' +
+    distance + '</span><strong>' + duration + '</strong></p>' +
+    (risk ? '<p class="route-leg-flag">' + timingBadge(risk, risk === "late" ? "相关时段可能赶不上" : "相关时段偏紧") + '</p>' : '') +
+    (detail ? '<p class="route-leg-note">' + escapeHtml(detail) +
+    (sourceUrl ? ' · ' + externalLink("参考", sourceUrl) : '') + '</p>' : '') + '</li>';
+}
+
+function renderRouteTimes(day, legs, checks, planNote) {
   const panel = byId("route-times");
   panel.open = false;
-  panel.hidden = groups.length === 0;
+  panel.hidden = legs.length === 0;
   if (panel.hidden) {
     panel.replaceChildren();
     return;
   }
-  const entries = window.travelLegEstimates?.[state.trip.id]?.[day.id] ?? {};
   const risks = new Map();
   for (const check of checks.filter(hasTimingRisk)) {
     for (const key of check.legKeys) {
@@ -580,23 +602,21 @@ function renderRouteTimes(day, groups, checks) {
   }
   const total = [0, 0];
   let estimated = 0;
-  const rows = groups.flatMap((stops, groupIndex) => stops.slice(1).map((to, index) => {
-    const from = stops[index];
-    const estimate = entries[from.id + ">" + to.id] ?? {};
-    const range = amountRange(estimate.minutes);
+  const rows = legs.map((leg) => {
+    const { range } = leg;
     if (range) {
       estimated++;
       total[0] += range[0];
       total[1] += range[1];
     }
-    return renderRouteLeg(from, to, estimate, risks.get(groupIndex + ":" + index));
-  }));
+    return renderRouteLeg(leg, risks.get(leg.key));
+  });
   const totalText = estimated === 0 ? "在途时间待估" :
     (estimated === rows.length ? "在途约 " : "已估 " + estimated + "/" + rows.length + " 段 · 约 ") + travelDurationRange(total);
   panel.innerHTML = '<summary><span>' + monthDay(day.id) + ' 分段距离与用时</span> <strong class="route-time-total"' +
     (estimated ? ' data-min-minutes="' + total[0] + '" data-max-minutes="' + total[1] + '"' : '') +
     '>' + totalText + '</strong></summary><div class="route-times-body">' +
-    (entries.planNote ? '<p class="route-plan-note">' + escapeHtml(entries.planNote) + '</p>' : '') +
+    (planNote ? '<p class="route-plan-note">' + escapeHtml(planNote) + '</p>' : '') +
     '<ol aria-label="当天各段地面行程">' + rows.join("") + '</ol>' +
     '<p class="route-times-note">合计为站间交通时间。候车与换乘见各段说明，出发前以当时路况和班次为准。</p></div>';
 }
@@ -778,7 +798,7 @@ const geo = window.L && window.createTravelMap?.({
 function updateMap(fit = false) {
   renderMapDetail();
   renderDayRoute();
-  geo?.render(state.trip, state.dayId, state.eventId, fit, state.placeId);
+  geo?.render(state.trip, state.dayId, state.eventId, fit, state.placeId, mapRouteLegs);
   if (!geo) renderMapStatus("error");
 }
 
