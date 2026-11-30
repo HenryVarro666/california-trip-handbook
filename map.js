@@ -305,6 +305,8 @@
       zoomSnap: 0.5,
       wheelDebounceTime: 24,
       wheelPxPerZoomLevel: 18,
+      // Leaflet's zoom transition drops wheel updates that arrive while it runs.
+      zoomAnimation: false,
       keyboard: true,
       touchZoom: true,
       fadeAnimation: false
