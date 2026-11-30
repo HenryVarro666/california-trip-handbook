@@ -1,0 +1,112 @@
+.leaflet-container {
+  background: #e9eef0;
+  background-image:
+    linear-gradient(#dfe6e9 1px, transparent 1px),
+    linear-gradient(90deg, #dfe6e9 1px, transparent 1px);
+  background-size: 32px 32px;
+  font-family: inherit;
+}
+
+.leaflet-container .maplibregl-map,
+.leaflet-container .maplibregl-canvas-container {
+  pointer-events: none;
+}
+
+.leaflet-california-mask-pane {
+  z-index: 350;
+  pointer-events: none;
+}
+
+.has-scoped-basemap .leaflet-california-mask-pane {
+  visibility: hidden;
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.92);
+  color: #374d63;
+  font-size: 10px;
+  padding: 2px 6px;
+}
+
+.leaflet-container .leaflet-control-attribution a {
+  color: #244e76;
+}
+
+.trip-pin,
+.trip-city {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 100px;
+  box-shadow: 0 2px 8px rgba(18, 42, 68, 0.25);
+  font-size: 0.8125rem;
+  font-weight: 750;
+  text-align: center;
+}
+
+.trip-pin {
+  background: #184d7a;
+  color: #fff;
+}
+
+.trip-pin.is-area {
+  border: 2px dashed #295f86;
+  background: #f2f8fc;
+  color: #19476d;
+}
+
+.trip-pin.is-airport {
+  background: #654886;
+  color: #fff;
+}
+
+.trip-pin.is-attraction {
+  background: #19645c;
+  color: #fff;
+}
+
+.trip-attraction-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  max-width: 168px;
+  padding: 3px 7px;
+  border: 1px solid #8db3aa;
+  border-radius: 6px;
+  background: #f9fefc;
+  box-shadow: 0 1px 4px rgba(16, 50, 44, 0.2);
+  color: #174c46;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.trip-attraction-label[data-side="left"] {
+  right: calc(100% + 6px);
+  left: auto;
+}
+
+.trip-attraction-label[hidden] {
+  display: none;
+}
+
+.trip-city {
+  background: #fff;
+  color: #18476e;
+  border-color: #b7cadb;
+  white-space: nowrap;
+}
+
+.trip-pin.is-active,
+.trip-city.is-active {
+  box-shadow: 0 0 0 3px #163e65, 0 2px 10px rgba(18, 42, 68, 0.31);
+}
+
+.trip-pin:focus-visible,
+.trip-city:focus-visible {
+  outline: 3px solid #23223a;
+  outline-offset: 4px;
+}

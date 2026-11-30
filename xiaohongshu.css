@@ -1,0 +1,188 @@
+.xiaohongshu {
+  margin-block-start: 12px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line, #c3cfd1);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.xiaohongshu h4 {
+  margin: 0 0 4px;
+  font-size: .94rem;
+  line-height: 1.45;
+}
+
+.xiaohongshu p,
+.xiaohongshu-posts small {
+  margin-block: 4px;
+  color: var(--muted);
+  font-size: .83rem;
+  line-height: 1.5;
+}
+
+.xiaohongshu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+}
+
+.xiaohongshu a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.xiaohongshu a:focus-visible {
+  outline: 3px solid #4b83a4;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.xiaohongshu-actions a,
+.xiaohongshu-posts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  line-height: 1.4;
+}
+
+.xiaohongshu-posts {
+  margin: 3px 0;
+  padding-inline-start: 1.25rem;
+}
+
+.xiaohongshu-posts small {
+  padding-inline-start: .45em;
+}
+
+.xiaohongshu .xiaohongshu-app {
+  display: none;
+}
+
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .xiaohongshu .xiaohongshu-app { display: inline-flex; }
+}
+
+.xiaohongshu-saved {
+  list-style: none;
+  padding: 0;
+}
+
+.xiaohongshu-saved li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding-block: 2px;
+}
+
+.xiaohongshu-saved li + li { border-top: 1px solid var(--line); }
+
+.xiaohongshu-saved a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.xiaohongshu-saved .xiaohongshu-remove {
+  justify-self: end;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-color: transparent;
+  color: var(--muted);
+  background: transparent;
+}
+
+.xiaohongshu-saved .xiaohongshu-remove:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.xiaohongshu-add > summary {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding-block: 12px;
+  color: var(--accent);
+  font-weight: 650;
+  font-size: .9rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.xiaohongshu-form {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.xiaohongshu-form label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--ink);
+  font-size: .87rem;
+  font-weight: 600;
+}
+
+.xiaohongshu-form :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 9px;
+  border: 1px solid #8faab4;
+  border-radius: 6px;
+  background: var(--white, white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.xiaohongshu-form textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+
+.xiaohongshu-form button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.xiaohongshu :is(button, summary, input, textarea):focus-visible {
+  outline: 3px solid #4b83a4;
+  outline-offset: 2px;
+}
+
+.xiaohongshu p.xiaohongshu-feedback {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.xiaohongshu p.xiaohongshu-feedback:not(:empty) {
+  margin-block: 4px;
+}
+
+.xiaohongshu p.xiaohongshu-feedback[data-error]:not([data-error="false"]) {
+  color: #8b3424;
+}
+
+.xiaohongshu p.xiaohongshu-storage-note {
+  margin: 0;
+  font-size: .8rem;
+}
+
+.map-panel:has(.xiaohongshu-add[open]) {
+  position: relative;
+  top: auto;
+}

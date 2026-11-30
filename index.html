@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="切换两份加州旅行计划，查看时间轴、路线地图和预算。">
+  <meta name="theme-color" content="#f7f6f1">
+  <title>行程手册</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="xiaohongshu.css">
+  <script defer src="vendor/leaflet.js"></script>
+  <script defer src="vendor/maplibre-gl.js"></script>
+  <script defer src="vendor/leaflet-maplibre-gl.js"></script>
+  <script defer src="california.js"></script>
+  <script defer src="los-angeles.js"></script>
+  <script defer src="california-travel-times.js"></script>
+  <script defer src="los-angeles-travel-times.js"></script>
+  <script defer src="california-timing.js"></script>
+  <script defer src="los-angeles-timing.js"></script>
+  <script defer src="route-timing.js"></script>
+  <script defer src="california-simulation.js"></script>
+  <script defer src="los-angeles-simulation.js"></script>
+  <script defer src="day-simulator.js"></script>
+  <script defer src="day-simulator-advice.js"></script>
+  <script defer src="day-simulator-ui.js"></script>
+  <script defer src="california-boundary.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="xiaohongshu.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#itinerary">跳到行程</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>行程手册</div>
+      <div class="trip-control">
+        <label for="trip-choice">切换行程</label>
+        <span class="select-wrap"><select id="trip-choice"></select></span>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <section class="hero" aria-labelledby="trip-title">
+      <div id="trip-overview"></div>
+      <button id="budget-shortcut" class="budget-shortcut" type="button" data-action="view" data-value="budget"></button>
+    </section>
+    <nav class="dates" id="dates" aria-label="行程日期"></nav>
+
+    <main class="workspace" id="workspace" data-view="itinerary">
+      <section id="map-panel" class="map-panel" aria-labelledby="map-title">
+        <header class="map-header">
+          <div>
+            <h2 id="map-title">加州路线地图</h2>
+            <p id="map-subtitle"></p>
+          </div>
+          <button type="button" id="reset-map" class="outline" data-action="reset-map">重看全程</button>
+          <button type="button" id="full-map" class="outline" data-action="day" data-value="">看全程</button>
+        </header>
+        <div id="day-route" class="day-route" hidden></div>
+        <div class="map-frame">
+          <div id="map" aria-label="加州路线互动地图"></div>
+          <div class="zoom-controls" aria-label="地图缩放">
+            <button type="button" data-action="zoom-in" aria-label="放大地图">+</button>
+            <button type="button" data-action="zoom-out" aria-label="缩小地图">−</button>
+          </div>
+          <div id="map-status" class="map-status" role="status" hidden></div>
+        </div>
+        <div class="map-legend" aria-label="地图图例">
+          <span><i class="legend-attraction"></i>景点 · 放大看名称</span>
+          <span><i class="legend-pin"></i>行程站点</span>
+          <span><i class="legend-area"></i>候选区域</span>
+          <span><i class="legend-road"></i>公路路线</span>
+          <span><i class="legend-route"></i>站点顺序示意</span>
+        </div>
+        <div id="map-detail" class="map-detail" hidden></div>
+        <details id="route-simulator" class="route-simulator" hidden></details>
+        <details id="route-timing" class="route-timing" hidden></details>
+        <details id="route-times" class="route-times" hidden></details>
+      </section>
+      <section id="itinerary" class="itinerary" aria-label="行程"></section>
+      <section id="budget" class="budget" aria-label="预算"></section>
+    </main>
+    <footer class="footer">
+      <span id="trip-source"></span>
+      <a href="https://github.com/HenryVarro666/california-trip-handbook">GitHub 源码</a>
+    </footer>
+  </div>
+  <nav id="mobile-nav" class="mobile-nav" aria-label="页面视图">
+    <button type="button" data-action="view" data-value="itinerary" aria-pressed="true"><span class="view-icon view-list" aria-hidden="true"></span>行程</button>
+    <button type="button" data-action="view" data-value="map" aria-pressed="false"><span class="view-icon view-map" aria-hidden="true"></span>地图</button>
+    <button type="button" data-action="view" data-value="budget" aria-pressed="false"><span class="view-icon view-budget" aria-hidden="true"></span>预算</button>
+  </nav>
+  <noscript>打开 JavaScript 后即可浏览行程手册。</noscript>
+</body>
+</html>
