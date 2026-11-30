@@ -226,7 +226,7 @@
     element?.setAttribute("aria-label", title);
     element?.setAttribute("title", title);
     element?.addEventListener("keydown", event => {
-      if (event.key !== " ") return;
+      if (event.key !== " " && event.key !== "Enter") return;
       event.preventDefault();
       event.stopPropagation();
       marker.fire("click");
