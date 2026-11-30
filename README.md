@@ -1,5 +1,5 @@
 <h1 align="center">California Trip Handbook</h1>
-<p align="center">Explore two six-day California itineraries and see how a change of plan affects the rest of the day.</p>
+<p align="center">Explore a seven-night Highway 1 road trip and two six-day California itineraries and see how a change of plan affects the rest of the day.</p>
 
 **English** · [简体中文](README.zh-CN.md) | [Open the handbook](https://www.ccao2679.com/california-trip-handbook/) · [Chao Cao’s projects](https://www.ccao2679.com/projects/)
 
@@ -10,7 +10,7 @@
 
 ## Highlights
 
-- **Follow either trip.** The road trip runs from San Francisco through Los Angeles and the San Gabriel Valley to San Diego. The Los Angeles itinerary flies round-trip between Dallas–Fort Worth (DFW) and Los Angeles (LAX), with public transit around the city. Each day shows its stops, local times and overnight stay.
+- **Choose a trip.** The Highway 1 itinerary spends three nights in San Francisco, one in Cambria and three in Los Angeles. The three-city road trip runs from San Francisco through Los Angeles and the San Gabriel Valley to San Diego. The Los Angeles itinerary flies round-trip between Dallas–Fort Worth (DFW) and Los Angeles (LAX), with public transit around the city. Each day shows its stops, local times and overnight stay.
 - **See where you’re going.** Select a stop on the timeline or zoom the map and select its pin. Open Google Maps for directions to the entrance or for a sequence of ground stops. Attraction cards also let you search Xiaohongshu and save a post link for your next visit. Saved links stay in that browser on that site.
 - **Read the budget in context.** The Los Angeles plan includes lodging, transit, meals and tickets. The three-city plan has a known airfare subtotal and flags expenses still to price. Amounts and travel times are planning estimates.
 
@@ -49,7 +49,7 @@ Open [the local handbook](http://localhost:8000/). The entry point is [index.htm
 
 | Files | Purpose |
 | --- | --- |
-| `california.js`, `los-angeles.js` | Daily itineraries, places, sources and budget items |
+| `coast.js`, `california.js`, `los-angeles.js` | Daily itineraries, places, sources and budget items |
 | `*-travel-times.js`, `*-timing.js`, `*-simulation.js` | Travel estimates, arrival targets and defaults for each trip |
 | `route-timing.js`, `day-simulator*.js` | Departure calculations, arrival ranges and tested adjustments |
 | `app.js`, `map.js`, `xiaohongshu.js` | Browser interface, route map and saved attraction links |

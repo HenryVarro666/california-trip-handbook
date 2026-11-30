@@ -1,6 +1,7 @@
 "use strict";
 
 const trips = window.travelTrips ?? [];
+const initialParams = new URLSearchParams(location.search);
 const byId = (id) => document.getElementById(id);
 const workspace = byId("workspace");
 const tripChoice = byId("trip-choice");
@@ -23,7 +24,7 @@ const typeLabels = {
   other: "安排",
 };
 const state = {
-  trip: trips.find((trip) => trip.id === "california") ?? trips[0],
+  trip: trips.find((trip) => trip.id === initialParams.get("trip")) ?? trips.find((trip) => trip.id === "coast") ?? trips[0],
   dayId: null,
   eventId: null,
   placeId: null,
@@ -149,6 +150,7 @@ function eventExpenses(event) {
 }
 
 function desktopBudgetLabel(summary) {
+  if (!summary.amount) return "全程预算";
   if (!summary.unknown) return "全程预算";
   const priced = state.trip.expenses.filter((expense) => amountRange(expense.amount));
   return priced.length && priced.every((expense) => findEvent(expense.event)?.event.type === "flight")
@@ -163,6 +165,7 @@ function renderTrip() {
     '<p class="hero-meta">' + escapeHtml(trip.start) + ' 至 ' + escapeHtml(trip.end) + ' · ' + trip.days.length + ' 天 ' + trip.nights + ' 晚 · ' + trip.people + ' 人</p>',
     '<h1 id="trip-title">' + escapeHtml(trip.name) + '</h1>',
     '<p class="hero-route"><span>' + escapeHtml(route) + '</span><span class="hero-mode">' + escapeHtml(trip.mode) + '</span></p>',
+    trip.source.published ? '<p class="hero-route"><a href="' + escapeHtml(trip.source.url) + '">' + escapeHtml(trip.source.label) + '</a></p>' : "",
   ].join("");
   byId("budget-shortcut").innerHTML = '<small>' + desktopBudgetLabel(summary) + '</small><strong>' +
     escapeHtml(formatRange(summary.amount)) + '</strong><span class="detail-link">查看预算</span>';
@@ -980,7 +983,8 @@ if (state.trip) {
   tripChoice.replaceChildren(...trips.map((trip) => new Option(trip.name, trip.id)));
   tripChoice.value = state.trip.id;
   renderTrip();
-  selectDay(null);
+  const initialDay = getDay(initialParams.get("day"));
+  selectDay(initialDay?.id ?? null);
   bindControls();
   bindXiaohongshu();
   mobile.addEventListener("change", () => geo?.resize());
