@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" role="img" aria-labelledby="title desc"><title id="title">CALIFORNIA TRIP HANDBOOK</title><desc id="desc">Will we make the return flight? Trace the last drive, rental-car return and airport shuttle before choosing when to leave.</desc><defs><linearGradient id="paper" x2="1" y2="1"><stop stop-color="#111E2B"/><stop offset="1" stop-color="#162936"/></linearGradient></defs><rect width="1600" height="960" fill="url(#paper)"/><g font-family="Inter, 'Segoe UI', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="9" rx="0" fill="#75CDC0" stroke="none"/>
+<text x="64" y="66" font-size="20" fill="#E3F1F9" font-weight="700" letter-spacing="2" data-maxx="900">CALIFORNIA TRIP HANDBOOK</text>
+<text x="1536" y="66" font-size="16" fill="#75CDC0" font-weight="600" letter-spacing="1" text-anchor="end">INTERACTIVE TRAVEL PLANNER</text>
+<text x="60" y="167" font-size="72" fill="#EFF8FC" font-weight="500" data-maxx="1540">Will we make the return flight?</text>
+<text x="64" y="221" font-size="27" fill="#CBDDE8" font-weight="400" data-maxx="1536">Trace the last drive, rental-car return and airport shuttle before choosing when to leave.</text>
+<text x="64" y="262" font-size="20" fill="#AEC3D1" font-weight="400" data-maxx="1536">Worked example from the San Diego departure day. Times shown are planning estimates in Pacific Time.</text>
+<rect x="64" y="323" width="344" height="272" rx="20" fill="#203240" stroke="#3E5363"/>
+<rect x="88" y="349" width="44" height="5" rx="2" fill="#75CDC0" stroke="none"/>
+<text x="88" y="393" font-size="17" fill="#75CDC0" font-weight="700" letter-spacing="1.4" data-maxx="394">START</text>
+<text x="88" y="441" font-size="28" fill="#EEF8FA" font-weight="600" data-maxx="394">Balboa Park</text>
+<text x="88" y="485" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="394">Choose when to leave.</text>
+<text x="88" y="517" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="394">The example starts at 2:15 p.m.</text>
+<path d="M416 458h16m-6-6 6 6-6 6" fill="none" stroke="#75CDC0" stroke-width="2"/>
+<rect x="440" y="323" width="344" height="272" rx="20" fill="#203240" stroke="#3E5363"/>
+<rect x="464" y="349" width="44" height="5" rx="2" fill="#75CDC0" stroke="none"/>
+<text x="464" y="393" font-size="17" fill="#75CDC0" font-weight="700" letter-spacing="1.4" data-maxx="770">DRIVE</text>
+<text x="464" y="441" font-size="28" fill="#EEF8FA" font-weight="600" data-maxx="770">Rental car center</text>
+<text x="464" y="485" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="770">Allow 15–30 minutes to drive.</text>
+<text x="464" y="517" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="770">The plan targets a 3 p.m. return.</text>
+<path d="M792 458h16m-6-6 6 6-6 6" fill="none" stroke="#75CDC0" stroke-width="2"/>
+<rect x="816" y="323" width="344" height="272" rx="20" fill="#203240" stroke="#3E5363"/>
+<rect x="840" y="349" width="44" height="5" rx="2" fill="#75CDC0" stroke="none"/>
+<text x="840" y="393" font-size="17" fill="#75CDC0" font-weight="700" letter-spacing="1.4" data-maxx="1146">HANDOFF</text>
+<text x="840" y="441" font-size="28" fill="#EEF8FA" font-weight="600" data-maxx="1146">Return the car</text>
+<text x="840" y="485" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="1146">Set aside 20 minutes to return</text>
+<text x="840" y="517" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="1146">the car and collect your bags.</text>
+<path d="M1168 458h16m-6-6 6 6-6 6" fill="none" stroke="#75CDC0" stroke-width="2"/>
+<rect x="1192" y="323" width="344" height="272" rx="20" fill="#203240" stroke="#3E5363"/>
+<rect x="1216" y="349" width="44" height="5" rx="2" fill="#75CDC0" stroke="none"/>
+<text x="1216" y="393" font-size="17" fill="#75CDC0" font-weight="700" letter-spacing="1.4" data-maxx="1522">CONNECT</text>
+<text x="1216" y="441" font-size="28" fill="#EEF8FA" font-weight="600" data-maxx="1522">Airport terminal</text>
+<text x="1216" y="485" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="1522">Allow 15–35 minutes for</text>
+<text x="1216" y="517" font-size="18" fill="#BCD1DC" font-weight="400" data-maxx="1522">the shuttle and terminal walk.</text>
+<rect x="64" y="635" width="470" height="211" rx="18" fill="#1E3A3D" stroke="none"/>
+<text x="88" y="675" font-size="15" fill="#75CDC0" font-weight="700" letter-spacing="1.2" data-maxx="516">ARRIVAL RANGE</text>
+<text x="88" y="722" font-size="24" fill="#E0F2F5" font-weight="600" data-maxx="516">3:05–3:40 p.m.</text>
+<text x="88" y="765" font-size="18" fill="#C1D5DB" font-weight="400" data-maxx="516">The day simulator adds travel and dwell</text>
+<text x="88" y="795" font-size="18" fill="#C1D5DB" font-weight="400" data-maxx="516">to the chosen 2:15 p.m. departure.</text>
+<rect x="565" y="635" width="470" height="211" rx="18" fill="#243541" stroke="none"/>
+<text x="589" y="675" font-size="15" fill="#75CDC0" font-weight="700" letter-spacing="1.2" data-maxx="1017">TARGET</text>
+<text x="589" y="722" font-size="24" fill="#E0F2F5" font-weight="600" data-maxx="1017">At the terminal by 3:55 p.m.</text>
+<text x="589" y="765" font-size="18" fill="#C1D5DB" font-weight="400" data-maxx="1017">The slower estimate leaves 15 minutes</text>
+<text x="589" y="795" font-size="18" fill="#C1D5DB" font-weight="400" data-maxx="1017">before the planned terminal arrival.</text>
+<rect x="1066" y="635" width="470" height="211" rx="18" fill="#243541" stroke="none"/>
+<text x="1090" y="675" font-size="15" fill="#75CDC0" font-weight="700" letter-spacing="1.2" data-maxx="1518">TRY IT</text>
+<text x="1090" y="722" font-size="24" fill="#E0F2F5" font-weight="600" data-maxx="1518">Change one assumption</text>
+<text x="1090" y="765" font-size="18" fill="#C1D5DB" font-weight="400" data-maxx="1518">Stay longer in the park or allow more</text>
+<text x="1090" y="795" font-size="18" fill="#C1D5DB" font-weight="400" data-maxx="1518">time at the rental counter to see the effect.</text>
+<path d="M64 888h1472" stroke="#48606B"/>
+<text x="64" y="923" font-size="17" fill="#ABC4D0" font-weight="400" data-maxx="1536">California Trip Handbook  /  Three-city road trip  /  San Diego</text>
+</g></svg>
