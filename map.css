@@ -123,11 +123,8 @@
   display: none;
 }
 
-.trip-leg-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -50%);
+.trip-leg-label,
+.trip-leg-fallback {
   border: 1px solid #8da9bb;
   border-radius: 6px;
   padding: 5px 7px;
@@ -139,7 +136,24 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+}
+
+.trip-leg-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
   white-space: nowrap;
+}
+
+.trip-leg-fallback {
+  position: absolute;
+  z-index: 610;
+  top: 13px;
+  left: 12px;
+  max-width: calc(100% - 80px);
+  min-height: 40px;
+  text-align: left;
 }
 
 .trip-leg-anchor[data-side="left"] .trip-leg-label {
@@ -197,7 +211,8 @@
 }
 
 .trip-leg-anchor:focus-visible .trip-leg-label,
-.trip-leg-label:hover {
+.trip-leg-label:hover,
+.trip-leg-fallback:is(:focus-visible, :hover) {
   outline: 2px solid #163e65;
   outline-offset: 1px;
 }

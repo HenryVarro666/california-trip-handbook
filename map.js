@@ -303,6 +303,8 @@
       maxBounds: CALIFORNIA_LIMITS,
       maxBoundsViscosity: 1,
       zoomSnap: 0.5,
+      wheelDebounceTime: 24,
+      wheelPxPerZoomLevel: 18,
       keyboard: true,
       touchZoom: true,
       fadeAnimation: false
@@ -320,6 +322,12 @@
     const markers = L.layerGroup().addTo(map);
     map.createPane("trip-leg-labels");
     const legLabels = L.layerGroup().addTo(map);
+    const fallbackLabel = document.createElement("button");
+    fallbackLabel.className = "trip-leg-fallback";
+    fallbackLabel.type = "button";
+    fallbackLabel.hidden = true;
+    element.append(fallbackLabel);
+    L.DomEvent.disableClickPropagation(fallbackLabel);
     let trip = null;
     let dayId = null;
     let eventId = null;
@@ -331,6 +339,7 @@
     let dayLegs = null;
     let dayLegSignature = "";
     let shownLegs = [];
+    let fallbackLeg = null;
     let legPopup = null;
     let legPopupTrigger = null;
     let needsFit = true;
@@ -506,28 +515,38 @@
       updateSelection();
     }
 
-    function legLabelPositions(positions) {
-      const projected = positions.map(position => map.project(position, 0));
-      const lengths = projected.slice(1).map((end, i) => end.distanceTo(projected[i]));
-      const total = lengths.reduce((sum, length) => sum + length, 0);
-      if (!total) return [positions[0]];
+    function visibleLegPoints(positions, viewport) {
+      const projected = positions.map(position => map.latLngToContainerPoint(position));
+      const visible = [];
+      let total = 0;
+      for (let i = 1; i < projected.length; i++) {
+        const clipped = L.LineUtil.clipSegment(projected[i - 1], projected[i], viewport);
+        if (!clipped) continue;
+        const [start, end] = clipped;
+        const length = start.distanceTo(end);
+        if (!length) continue;
+        visible.push({ start, end, length });
+        total += length;
+      }
+      if (!total) return [];
 
-      return [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86].map(fraction => {
+      return [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86, 0.08, 0.92].map(fraction => {
         let remaining = total * fraction;
         let segment = 0;
-        while (remaining > lengths[segment] && segment < lengths.length - 1) {
-          remaining -= lengths[segment++];
+        while (remaining > visible[segment].length && segment < visible.length - 1) {
+          remaining -= visible[segment++].length;
         }
-        const start = projected[segment];
-        const offset = projected[segment + 1].subtract(start);
-        const factor = lengths[segment] ? remaining / lengths[segment] : 0;
-        return map.unproject(start.add(offset.multiplyBy(factor)), 0);
+        const { start, end, length } = visible[segment];
+        return start.add(end.subtract(start).multiplyBy(remaining / length));
       });
     }
 
     function arrangeLegLabels() {
+      fallbackLabel.hidden = true;
+      fallbackLeg = null;
       if (!shownLegs.length || !visible()) return;
       const frame = element.getBoundingClientRect();
+      const viewport = L.bounds(L.point(4, 4), map.getSize().subtract([4, 4]));
       const occupied = shownMarkers.flatMap(item => {
         const pin = item.marker.getElement();
         return [pin, item.label].filter(node => node && !node.hidden).map(node => node.getBoundingClientRect());
@@ -536,22 +555,30 @@
         if (!control.hidden) occupied.push(control.getBoundingClientRect());
       }
       const offsets = [["center", 0]];
-      for (const gap of [10, 24, 38]) {
+      for (const gap of [10, 24, 38, 50]) {
         for (const side of ["left", "right", "above", "below"]) offsets.push([side, gap]);
       }
+      const selected = data.events.get(eventId);
+      const activePlaceId = selectedPlaceId ?? (selected && primaryPlaceId(trip, selected));
+      let placedCount = 0;
+      let fallbackScore = -1;
       for (const item of shownLegs) {
         const icon = item.marker.getElement();
         icon.hidden = false;
         const { width, height } = item.label.getBoundingClientRect();
-        const candidates = item.positions.map(position => ({
-          position,
-          point: map.latLngToContainerPoint(position),
-        }));
+        const candidates = visibleLegPoints(item.positions, viewport);
+        const relevant = item.legs.some(leg => leg.fromId === activePlaceId || leg.toId === activePlaceId);
+        const estimated = item.legs.some(leg => /\d/.test(leg.compactDistance + leg.compactDuration));
+        const score = Number(relevant) + 2 * Number(estimated) + 4 * Number(candidates.length > 0);
+        if (score > fallbackScore) {
+          fallbackLeg = item;
+          fallbackScore = score;
+        }
         let placement;
         for (const [side, gap] of offsets) {
           const horizontal = { left: -width - gap, right: gap };
           const vertical = { above: -height - gap, below: gap };
-          for (const { position, point } of candidates) {
+          for (const point of candidates) {
             const left = frame.left + point.x + (horizontal[side] ?? -width / 2);
             const top = frame.top + point.y + (vertical[side] ?? -height / 2);
             const box = { left, top, right: left + width, bottom: top + height };
@@ -559,19 +586,29 @@
               box.top >= frame.top + 6 && box.bottom <= frame.bottom - 6;
             if (inside && !occupied.some(other => overlaps(box, other, 5))) {
               occupied.push(box);
-              placement = { position, side, gap };
+              placement = { point, side, gap };
               break;
             }
           }
           if (placement) break;
         }
         if (placement) {
-          item.marker.setLatLng(placement.position);
+          placedCount++;
+          item.marker.setLatLng(map.containerPointToLatLng(placement.point));
           icon.dataset.side = placement.side;
           icon.style.setProperty("--leg-offset", placement.gap + "px");
         }
         icon.hidden = !placement;
       }
+      if (placedCount || !fallbackLeg) return;
+      const [leg] = fallbackLeg.legs;
+      const from = data.points.get(pointKey(trip.places[leg.fromId]))?.number;
+      const to = data.points.get(pointKey(trip.places[leg.toId]))?.number;
+      const prefix = from && to ? from + " → " + to : "第 " + leg.order + " 段";
+      fallbackLabel.textContent = prefix + " · " + fallbackLeg.label.textContent;
+      fallbackLabel.setAttribute("aria-label", fallbackLeg.marker.getElement().getAttribute("aria-label"));
+      fallbackLabel.dataset.legKeys = fallbackLeg.legs.map(leg => leg.key).join(" ");
+      fallbackLabel.hidden = false;
     }
 
     function describeLeg(leg, grouped) {
@@ -645,7 +682,7 @@
       legPopupTrigger = null;
     }
 
-    function drawLegLabel(legs, samples) {
+    function drawLegLabel(legs, positions) {
       const [leg] = legs;
       const label = document.createElement("span");
       label.className = "trip-leg-label";
@@ -653,7 +690,7 @@
       label.textContent = legs.length === 1 ? summary : summary + " +" + (legs.length - 1) + " 段";
       const descriptions = [leg.fromName + " 到 " + leg.toName, leg.modeLabel, leg.distance, leg.duration];
       if (legs.length > 1) descriptions.push("另有 " + (legs.length - 1) + " 段相同路线");
-      const marker = L.marker(samples[0], {
+      const marker = L.marker(positions[0], {
         pane: "trip-leg-labels",
         icon: L.divIcon({ className: "trip-leg-anchor", html: label, iconSize: [0, 0], iconAnchor: [0, 0] }),
         keyboard: true,
@@ -663,7 +700,7 @@
       pinTitle(marker, descriptions.join("，"));
       marker.getElement().dataset.legKey = leg.key;
       marker.getElement().dataset.legKeys = legs.map(item => item.key).join(" ");
-      shownLegs.push({ marker, label, positions: samples });
+      shownLegs.push({ marker, label, legs, positions });
     }
 
     function drawRouteStroke(positions, exact, legs = []) {
@@ -684,7 +721,7 @@
       hitArea.getElement()?.setAttribute("data-leg-key", legs[0].key);
       hitArea.getElement()?.setAttribute("data-leg-keys", legs.map(leg => leg.key).join(" "));
       hitArea.on("click", () => openLegDetails(legs));
-      drawLegLabel(legs, legLabelPositions(positions));
+      drawLegLabel(legs, positions);
     }
 
     function mappedLegGroups() {
@@ -842,6 +879,9 @@
       drawMarkers();
     });
     map.on("click", () => closeLegDetails());
+    fallbackLabel.addEventListener("click", () => {
+      if (fallbackLeg) openLegDetails(fallbackLeg.legs, fallbackLabel);
+    });
     map.on("moveend", () => {
       updateAttractionLabels();
       arrangeLegLabels();

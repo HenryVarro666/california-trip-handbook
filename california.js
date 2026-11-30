@@ -159,7 +159,8 @@ const driveRoutes = {
         }
       },
       crissy: {
-        name: 'Crissy Field', city: '旧金山', lat: 37.8055, lng: -122.4654, area: true, address: 'Crissy Field 海滨步道，San Francisco, CA',
+        // Pin East Beach, the endpoint used by navigation and the adjacent walking estimates.
+        name: 'Crissy Field', city: '旧金山', lat: 37.806004, lng: -122.450714, area: true, address: 'Crissy Field 海滨步道 · East Beach，San Francisco, CA',
         navigation: "Crissy Field East Beach, near Mason St & Yacht Rd, San Francisco, CA 94129",
         attraction: {
           label: "克里西海滨", category: "海滨步道",

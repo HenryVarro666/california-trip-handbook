@@ -408,6 +408,7 @@ function renderDayRoute() {
     return describeRouteLeg(groupIndex + ":" + index, from, to, estimate);
   }));
   byId("map-route-hint").hidden = mapRouteLegs.length === 0;
+  renderMapRouteSummary(mapRouteLegs);
   const simulationButton = simulator?.render(state.trip, day, groups) ? action("临时重算", "route-simulator") : "";
   renderTimingPanel(day, checks);
   renderRouteTimes(day, mapRouteLegs, checks, estimates.planNote);
@@ -570,6 +571,18 @@ function describeRouteLeg(key, from, to, estimate) {
     compactDuration: range ? compactMinutes + " 分" : "用时待估",
     detail: estimate.detail, sourceUrl: estimate.sourceUrl,
   };
+}
+
+function renderMapRouteSummary(legs) {
+  const summary = byId("map-route-summary");
+  const list = summary.querySelector("ol");
+  summary.hidden = legs.length === 0;
+  byId("map-route-summary-count").textContent = legs.length + " 段";
+  list.innerHTML = legs.map(({ fromName, toName, modeLabel, distance, duration }) =>
+    '<li><strong class="map-route-summary-stop">' + escapeHtml(fromName + " → " + toName) +
+    '</strong><span class="map-route-summary-values"><span>' + escapeHtml(modeLabel) + '</span><span>' +
+    escapeHtml(distance) + '</span><strong>' + escapeHtml(duration) + '</strong></span></li>').join("");
+  list.scrollTop = 0;
 }
 
 function renderRouteLeg(leg, risk) {

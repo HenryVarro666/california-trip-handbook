@@ -8,13 +8,13 @@
   <title>行程手册</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="map.css?v=2">
   <link rel="stylesheet" href="xiaohongshu.css">
   <script defer src="vendor/leaflet.js"></script>
   <script defer src="vendor/maplibre-gl.js"></script>
   <script defer src="vendor/leaflet-maplibre-gl.js"></script>
-  <script defer src="california.js"></script>
+  <script defer src="california.js?v=2"></script>
   <script defer src="los-angeles.js"></script>
   <script defer src="california-travel-times.js"></script>
   <script defer src="los-angeles-travel-times.js"></script>
@@ -27,9 +27,9 @@
   <script defer src="day-simulator-advice.js"></script>
   <script defer src="day-simulator-ui.js"></script>
   <script defer src="california-boundary.js"></script>
-  <script defer src="map.js"></script>
+  <script defer src="map.js?v=2"></script>
   <script defer src="xiaohongshu.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#itinerary">跳到行程</a>
@@ -69,6 +69,13 @@
           </div>
           <div id="map-status" class="map-status" role="status" hidden></div>
         </div>
+        <section class="map-route-summary" id="map-route-summary" aria-labelledby="map-route-summary-title" hidden>
+          <div class="map-route-summary-heading">
+            <h3 id="map-route-summary-title">当天路段距离与用时</h3>
+            <span id="map-route-summary-count"></span>
+          </div>
+          <ol aria-labelledby="map-route-summary-title" tabindex="0"></ol>
+        </section>
         <div class="map-legend" aria-label="地图图例">
           <span><i class="legend-attraction"></i>景点 · 放大看名称</span>
           <span><i class="legend-pin"></i>行程站点</span>
