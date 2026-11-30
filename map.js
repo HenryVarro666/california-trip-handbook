@@ -100,6 +100,7 @@
     const geometry = event.geometry;
     if (geometry.length < ids.length || ids.some(id => !californiaPlace(trip.places[id]))) return;
 
+    const local = trip.places[event.from].city === trip.places[event.to].city;
     let start = 0;
     for (let i = 1; i < ids.length; i++) {
       const last = geometry.length - (ids.length - i);
@@ -117,7 +118,9 @@
           }
         }
       }
-      paths.set(ids[i - 1] + ">" + ids[i], geometry.slice(start, split + 1));
+      paths.set(ids[i - 1] + ">" + ids[i], {
+        positions: geometry.slice(start, split + 1), exact: true, local,
+      });
       start = split;
     }
   }
@@ -142,9 +145,11 @@
     const events = new Map();
     const cities = new Map();
     const routes = [];
-    const exactLegPaths = new Map();
+    const legPathsByDay = new Map();
 
     for (const day of days) {
+      const legPaths = new Map();
+      legPathsByDay.set(day.id, legPaths);
       for (const [key, point] of dayPoints(trip, day)) {
         const previous = points.get(key);
         if (!previous) {
@@ -183,9 +188,11 @@
         if (geometry?.length >= 2 && start && end &&
             (!event.from || from) && (!event.to || to)) {
           routes.push({ positions: geometry, exact: true, local: !dayId && from?.city === to?.city });
-          if (dayId) splitLegGeometry(trip, event, exactLegPaths);
+          splitLegGeometry(trip, event, legPaths);
         } else if (GROUND_TRAVEL.has(event.type) && coordinates(from) && coordinates(to) && pointKey(from) !== pointKey(to)) {
-          routes.push({ positions: [coordinates(from), coordinates(to)], exact: false, local: from.city === to.city });
+          const route = { positions: [coordinates(from), coordinates(to)], exact: false, local: from.city === to.city };
+          routes.push(route);
+          legPaths.set(event.from + ">" + event.to, route);
         }
 
         if (coordinates(end)) previous = end;
@@ -199,7 +206,7 @@
       cities.get(cityName).push(point);
     }
 
-    return { points, cities, routes, events, exactLegPaths };
+    return { points, cities, routes, events, legPathsByDay };
   }
 
   function pinIcon(L, label, className, size, attractionLabel) {
@@ -322,6 +329,7 @@
     const stateSpan = map.project(stateBounds.getSouthEast(), 0).subtract(map.project(stateBounds.getNorthWest(), 0));
     const routes = L.layerGroup().addTo(map);
     const markers = L.layerGroup().addTo(map);
+    map.createPane("trip-route-arrows").setAttribute("aria-hidden", "true");
     map.createPane("trip-leg-labels");
     const legLabels = L.layerGroup().addTo(map);
     const fallbackLabel = document.createElement("button");
@@ -338,9 +346,10 @@
     let mapReady = false;
     let showingLocal = false;
     let shownMarkers = [];
-    let dayLegs = null;
-    let dayLegSignature = "";
+    let plannedLegs = null;
+    let legSignature = "";
     let shownLegs = [];
+    let shownRoutes = [];
     let fallbackLeg = null;
     let legPopup = null;
     let legPopupTrigger = null;
@@ -357,6 +366,7 @@
       element.classList.toggle("has-scoped-basemap", status === "ready" && Boolean(base?.getLayer(CALIFORNIA_MASK_LAYER)));
       onStatus?.(status);
       arrangeLegLabels();
+      arrangeRouteArrows();
     }
 
     function visible() {
@@ -450,6 +460,7 @@
       }
       updateAttractionLabels();
       arrangeLegLabels();
+      arrangeRouteArrows();
     }
 
     function addPointMarker(point, group) {
@@ -517,7 +528,7 @@
       updateSelection();
     }
 
-    function visibleLegPoints(positions, viewport) {
+    function visibleLegPath(positions, viewport) {
       const projected = positions.map(position => map.latLngToContainerPoint(position));
       const visible = [];
       let total = 0;
@@ -530,17 +541,67 @@
         visible.push({ start, end, length });
         total += length;
       }
-      if (!total) return [];
+      return { segments: visible, length: total };
+    }
 
-      return [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86, 0.08, 0.92].map(fraction => {
-        let remaining = total * fraction;
-        let segment = 0;
-        while (remaining > visible[segment].length && segment < visible.length - 1) {
-          remaining -= visible[segment++].length;
+    function sampleLeg({ segments, length }, fraction) {
+      let remaining = length * fraction;
+      let index = 0;
+      while (remaining > segments[index].length && index < segments.length - 1) {
+        remaining -= segments[index++].length;
+      }
+      const segment = segments[index];
+      const axis = segment.end.subtract(segment.start).divideBy(segment.length);
+      return { point: segment.start.add(axis.multiplyBy(remaining)), axis };
+    }
+
+    function arrangeRouteArrows() {
+      if (!shownRoutes.length || !visible()) return;
+      const frame = element.getBoundingClientRect();
+      const viewport = L.bounds(L.point(12, 12), map.getSize().subtract([12, 12]));
+      const statewide = !dayId && map.getZoom() < REGIONAL_ZOOM;
+      const occupied = shownMarkers.flatMap(item => [item.marker.getElement(), item.label])
+        .concat(shownLegs.map(item => item.marker.getElement().hidden ? null : item.label))
+        .concat(fallbackLabel, [...element.parentElement.querySelectorAll(".zoom-controls, .map-status, .leaflet-control-attribution")])
+        .filter(node => node && !node.hidden).map(node => node.getBoundingClientRect());
+      for (const route of shownRoutes) {
+        const visiblePath = visibleLegPath(route.positions, viewport);
+        route.hit?.setAttribute("tabindex", visiblePath.length ? "0" : "-1");
+        const lineGroups = route.arrows.map(() => []);
+        const paired = route.arrows.length === 2;
+        if (visiblePath.length >= (paired ? 24 : 14)) {
+          const scale = !paired && (statewide || visiblePath.length < 34) ? 0.7 : 1;
+          const count = Math.min(5, Math.max(1, Math.round(visiblePath.length / 120)));
+          for (let index = 0; index < count; index++) {
+            const center = (index + 0.5) / count;
+            const candidates = [0, -0.18, 0.18, -0.32, 0.32, -0.38, 0.38]
+              .map(offset => center + offset / count);
+            for (const fraction of candidates) {
+              const { point, axis } = sampleLeg(visiblePath, fraction);
+              const radius = paired ? 15 : Math.ceil(9 * scale);
+              const x = frame.left + point.x;
+              const y = frame.top + point.y;
+              const bounds = { left: x - radius, right: x + radius, top: y - radius, bottom: y + radius };
+              if (occupied.some(other => overlaps(bounds, other, scale < 1 ? 1 : 2))) continue;
+              const normal = L.point(-axis.y, axis.x);
+              for (let i = 0; i < route.arrows.length; i++) {
+                const sign = i === 0 ? 1 : -1;
+                const offset = paired
+                  ? point.add(axis.multiplyBy(5 * sign)).add(normal.multiplyBy(4 * sign))
+                  : point;
+                const tip = offset.add(axis.multiplyBy(5 * sign * scale));
+                const tail = offset.subtract(axis.multiplyBy(4 * sign * scale));
+                const wings = normal.multiplyBy(4 * scale);
+                lineGroups[i].push([tail.add(wings), tip, tail.subtract(wings)].map(pixel => map.containerPointToLatLng(pixel)));
+              }
+              occupied.push(bounds);
+              break;
+            }
+          }
         }
-        const { start, end, length } = visible[segment];
-        return start.add(end.subtract(start).multiplyBy(remaining / length));
-      });
+        route.arrows.forEach((arrow, index) => arrow.line.setLatLngs(lineGroups[index]));
+        route.halo.setLatLngs(lineGroups.flat());
+      }
     }
 
     function arrangeLegLabels() {
@@ -568,7 +629,9 @@
         const icon = item.marker.getElement();
         icon.hidden = false;
         const { width, height } = item.label.getBoundingClientRect();
-        const candidates = visibleLegPoints(item.positions, viewport);
+        const path = visibleLegPath(item.positions, viewport);
+        const candidates = path.length ? [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86, 0.08, 0.92]
+          .map(fraction => sampleLeg(path, fraction).point) : [];
         const relevant = item.legs.some(leg => leg.fromId === activePlaceId || leg.toId === activePlaceId);
         const estimated = item.legs.some(leg => /\d/.test(leg.compactDistance + leg.compactDuration));
         const score = Number(relevant) + 2 * Number(estimated) + 4 * Number(candidates.length > 0);
@@ -617,9 +680,17 @@
       const content = document.createElement("section");
       content.className = "trip-leg-popup-entry";
       content.dataset.legKey = leg.key;
+      if (!dayId && leg.dayId) {
+        const [, month, day] = leg.dayId.split("-");
+        const date = document.createElement("time");
+        date.className = "trip-leg-popup-order";
+        date.dateTime = leg.dayId;
+        date.textContent = Number(month) + "月" + Number(day) + "日 · 第 " + leg.order + " 段";
+        content.append(date);
+      }
       const heading = document.createElement("strong");
       heading.className = "trip-leg-popup-title";
-      heading.textContent = (grouped ? "第 " + leg.order + " 段 · " : "") + leg.fromName + " → " + leg.toName;
+      heading.textContent = (grouped && dayId ? "第 " + leg.order + " 段 · " : "") + leg.fromName + " → " + leg.toName;
       content.append(heading);
 
       const details = document.createElement("dl");
@@ -705,7 +776,7 @@
       shownLegs.push({ marker, label, legs, positions });
     }
 
-    function drawRouteStroke(positions, exact, legs = []) {
+    function drawRouteStroke({ positions, exact, legs = [], bidirectional }) {
       const weight = exact ? 3.5 : 2.5;
       const path = { interactive: false, opacity: 0.8 };
       L.polyline(positions, { ...path, color: "#fff", weight: weight + 3 }).addTo(routes);
@@ -715,32 +786,64 @@
         weight,
         dashArray: exact ? null : "6 7",
       }).addTo(routes);
-      if (!legs.length) return;
-
-      const hitArea = L.polyline(positions, {
-        className: "trip-leg-hit", opacity: 0, weight: 19, interactive: true, bubblingMouseEvents: false,
+      const arrowOptions = { pane: "trip-route-arrows", interactive: false, smoothFactor: 0 };
+      const halo = L.polyline([], {
+        ...arrowOptions, color: "#fff", weight: 5,
       }).addTo(routes);
-      hitArea.getElement()?.setAttribute("data-leg-key", legs[0].key);
-      hitArea.getElement()?.setAttribute("data-leg-keys", legs.map(leg => leg.key).join(" "));
-      hitArea.on("click", () => openLegDetails(legs));
-      drawLegLabel(legs, positions);
+      const keys = legs.map(leg => leg.key).join(" ");
+      const arrows = (bidirectional ? ["forward", "reverse"] : ["forward"]).map(direction => {
+        const line = L.polyline([], {
+          ...arrowOptions, color: "#174c78", weight: 2.5, className: "trip-route-arrow",
+        }).addTo(routes);
+        line.getElement()?.setAttribute("data-route-direction", direction);
+        line.getElement()?.setAttribute("data-leg-keys", keys);
+        return { line };
+      });
+      let hit;
+      if (legs.length) {
+        const hitArea = L.polyline(positions, {
+          className: "trip-leg-hit", opacity: 0, weight: 19, interactive: true, bubblingMouseEvents: false,
+        }).addTo(routes);
+        hit = hitArea.getElement();
+        if (hit) {
+          hit.dataset.legKey = legs[0].key;
+          hit.dataset.legKeys = keys;
+          hit.setAttribute("role", "button");
+          hit.setAttribute("aria-label", legs[0].fromName + " 到 " + legs[0].toName + "，查看路段距离与预计用时");
+          hit.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            event.stopPropagation();
+            openLegDetails(legs, hit);
+          });
+        }
+        hitArea.on("click", () => openLegDetails(legs, hit));
+        if (dayId) drawLegLabel(legs, positions);
+      }
+      shownRoutes.push({ positions, arrows, halo, hit });
     }
 
     function mappedLegGroups() {
       const groups = new Map();
-      for (const leg of dayLegs) {
+      for (const leg of plannedLegs) {
         const from = californiaPlace(trip.places[leg.fromId]);
         const to = californiaPlace(trip.places[leg.toId]);
         if (!from || !to || pointKey(from) === pointKey(to)) continue;
 
-        const exact = data.exactLegPaths.get(leg.fromId + ">" + leg.toId);
-        const positions = exact ?? [coordinates(from), coordinates(to)];
+        const path = data.legPathsByDay.get(leg.dayId ?? dayId)?.get(leg.fromId + ">" + leg.toId);
+        const { positions, exact, local } = path ?? {
+          positions: [coordinates(from), coordinates(to)], exact: false, local: true,
+        };
         const points = positions.map(point => point.map(value => value.toFixed(5)).join(","));
         const forward = points.join(";");
         const reverse = points.reverse().join(";");
         const key = forward < reverse ? forward : reverse;
-        if (!groups.has(key)) groups.set(key, { positions, exact: Boolean(exact), legs: [] });
-        groups.get(key).legs.push(leg);
+        if (!groups.has(key)) groups.set(key, { positions, exact, local, forward, bidirectional: false, legs: [] });
+        const group = groups.get(key);
+        group.exact ||= exact;
+        group.local &&= local;
+        group.bidirectional ||= forward !== group.forward;
+        group.legs.push(leg);
       }
       return groups.values();
     }
@@ -751,15 +854,13 @@
       routes.clearLayers();
       legLabels.clearLayers();
       shownLegs = [];
-      if (dayId && dayLegs) {
-        for (const { positions, exact, legs } of mappedLegGroups()) drawRouteStroke(positions, exact, legs);
-      } else {
-        const showLocal = Boolean(dayId) || map.getZoom() >= REGIONAL_ZOOM;
-        for (const route of data.routes) {
-          if (showLocal || !route.local) drawRouteStroke(route.positions, route.exact);
-        }
+      shownRoutes = [];
+      const showLocal = Boolean(dayId) || map.getZoom() >= REGIONAL_ZOOM;
+      for (const route of plannedLegs?.length ? mappedLegGroups() : data.routes) {
+        if (showLocal || !route.local) drawRouteStroke(route);
       }
       arrangeLegLabels();
+      arrangeRouteArrows();
     }
 
     function fitPadding(size, overview) {
@@ -838,13 +939,14 @@
         focus(id);
       }
       arrangeLegLabels();
+      arrangeRouteArrows();
     }
 
     function render(nextTrip, nextDayId, nextEventId, fit, nextPlaceId = null, legs = null) {
       const scopeChanged = trip !== nextTrip || dayId !== nextDayId;
       if (eventId !== nextEventId || selectedPlaceId !== nextPlaceId) closeLegDetails();
       const signature = legs ? JSON.stringify(legs) : "";
-      const legsChanged = dayLegSignature !== signature;
+      const legsChanged = legSignature !== signature;
       const keepPinViewport = trip === nextTrip && nextPlaceId && shownMarkers.some(item =>
         item.marker.getElement()?.dataset.placeId === nextPlaceId);
       trip = nextTrip;
@@ -857,8 +959,9 @@
         pendingFocus = null;
       }
       if (scopeChanged || legsChanged) {
-        dayLegs = legs?.map((leg, index) => ({ ...leg, order: index + 1 })) ?? null;
-        dayLegSignature = signature;
+        plannedLegs = legs?.map((leg, index) => ({ ...leg, order: leg.order ?? index + 1 })) ?? null;
+        plannedLegs?.sort((a, b) => (a.dayId ?? "").localeCompare(b.dayId ?? "") || a.order - b.order);
+        legSignature = signature;
       }
       if ((scopeChanged || fit) && !keepPinViewport) reset();
       if (scopeChanged || fit) {
@@ -887,6 +990,7 @@
     map.on("moveend", () => {
       updateAttractionLabels();
       arrangeLegLabels();
+      arrangeRouteArrows();
     });
     if (window.ResizeObserver) new ResizeObserver(resize).observe(element);
 

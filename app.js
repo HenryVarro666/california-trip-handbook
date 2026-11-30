@@ -392,6 +392,16 @@ function mapsRouteUrl(stops) {
 
 let mapRouteLegs = [];
 
+function describeDayLegs(dayId, groups, estimates, keyPrefix = "") {
+  let order = 0;
+  return groups.flatMap((stops, groupIndex) => stops.slice(1).map((to, index) => {
+    const from = stops[index];
+    const estimate = estimates[from.id + ">" + to.id] ?? {};
+    const leg = describeRouteLeg(keyPrefix + groupIndex + ":" + index, from, to, estimate);
+    return { ...leg, dayId, order: ++order };
+  }));
+}
+
 function renderDayRoute() {
   const target = byId("day-route");
   const day = getDay();
@@ -401,17 +411,16 @@ function renderDayRoute() {
 
   const groups = day ? dailyGroundStops(day, state.trip.places) : [];
   const checks = dayTiming(day, groups);
-  const estimates = day ? window.travelLegEstimates?.[state.trip.id]?.[day.id] ?? {} : {};
-  mapRouteLegs = groups.flatMap((stops, groupIndex) => stops.slice(1).map((to, index) => {
-    const from = stops[index];
-    const estimate = estimates[from.id + ">" + to.id] ?? {};
-    return describeRouteLeg(groupIndex + ":" + index, from, to, estimate);
-  }));
+  const tripEstimates = window.travelLegEstimates?.[state.trip.id] ?? {};
+  const estimates = day ? tripEstimates[day.id] ?? {} : {};
+  const dayLegs = day ? describeDayLegs(day.id, groups, estimates) : [];
+  mapRouteLegs = day ? dayLegs : state.trip.days.flatMap((item) =>
+    describeDayLegs(item.id, dailyGroundStops(item, state.trip.places), tripEstimates[item.id] ?? {}, item.id + ":"));
   byId("map-route-hint").hidden = mapRouteLegs.length === 0;
-  renderMapRouteSummary(mapRouteLegs);
+  renderMapRouteSummary(dayLegs);
   const simulationButton = simulator?.render(state.trip, day, groups) ? action("临时重算", "route-simulator") : "";
   renderTimingPanel(day, checks);
-  renderRouteTimes(day, mapRouteLegs, checks, estimates.planNote);
+  renderRouteTimes(day, dayLegs, checks, estimates.planNote);
   const segments = [];
   for (const stops of groups) {
     // A mobile browser accepts up to three waypoints, plus the endpoints.

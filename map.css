@@ -21,6 +21,11 @@
   visibility: hidden;
 }
 
+.leaflet-trip-route-arrows-pane {
+  z-index: 540;
+  pointer-events: none;
+}
+
 .leaflet-trip-leg-labels-pane {
   z-index: 580;
 }
@@ -117,6 +122,12 @@
 
 .trip-leg-hit {
   cursor: pointer;
+}
+
+.trip-leg-hit:focus-visible {
+  outline: none;
+  stroke: #174c78;
+  stroke-opacity: 0.25;
 }
 
 .trip-leg-anchor[hidden] {
@@ -264,6 +275,13 @@
   padding-inline-end: 4px;
   color: #1c364d;
   font-size: 0.9rem;
+}
+
+.trip-leg-popup-order {
+  display: block;
+  margin-bottom: 2px;
+  color: #526672;
+  font-weight: 650;
 }
 
 .trip-leg-popup-entry + .trip-leg-popup-entry {
